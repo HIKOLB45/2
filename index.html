@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>CANOPY™ | Premium Configurator</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tween.js/18.6.4/tween.umd.js"></script>
+    
+    <style>
+        /* === PREMIUM UI / UX === */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;800&display=swap');
+        
+        :root {
+            --bg-glass: rgba(20, 20, 25, 0.65);
+            --border-glass: rgba(255, 255, 255, 0.08);
+            --accent: #ffffff;
+            --text-main: #f0f0f0;
+            --text-muted: #888890;
+            --highlight: #007aff; /* Apple Blue */
+        }
+
+        body { margin: 0; overflow: hidden; background: #0a0a0c; font-family: 'Inter', sans-serif; color: var(--text-main); -webkit-font-smoothing: antialiased; }
+        
+        #canvas-container { position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 0; }
+        
+        /* 3D Dynamic Labels */
+        .dim-label { position: absolute; background: rgba(0,0,0,0.5); backdrop-filter: blur(4px); border: 1px solid rgba(255,255,255,0.2); color: #fff; padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 500; letter-spacing: 1px; pointer-events: none; transform: translate(-50%, -50%); transition: opacity 0.2s; z-index: 5; }
+
+        /* UI Layout */
+        .sidebar { position: absolute; top: 0; left: 0; width: 380px; height: 100vh; background: var(--bg-glass); backdrop-filter: blur(25px); -webkit-backdrop-filter: blur(25px); border-right: 1px solid var(--border-glass); padding: 40px 30px; box-sizing: border-box; z-index: 10; display: flex; flex-direction: column; overflow-y: auto; }
+        
+        /* Scrollbar */
+        .sidebar::-webkit-scrollbar { width: 4px; } .sidebar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 4px; }
+
+        .header { margin-bottom: 40px; }
+        .logo { font-size: 24px; font-weight: 800; letter-spacing: 2px; margin: 0; display: flex; align-items: center; justify-content: space-between; }
+        .badge { font-size: 10px; font-weight: 600; padding: 4px 8px; background: rgba(255,255,255,0.1); border-radius: 12px; letter-spacing: 1px; color: var(--text-muted); }
+
+        .section-title { font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1.5px; margin: 0 0 20px 0; }
+
+        /* Sliders */
+        .control-group { margin-bottom: 30px; }
+        .slider-header { display: flex; justify-content: space-between; margin-bottom: 12px; font-size: 14px; font-weight: 500; }
+        .slider-val { font-family: monospace; font-size: 14px; color: var(--accent); }
+        
+        input[type=range] { -webkit-appearance: none; width: 100%; height: 2px; background: rgba(255,255,255,0.1); border-radius: 2px; outline: none; margin: 10px 0; }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; background: #fff; border-radius: 50%; cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,0.5); transition: 0.2s transform; }
+        input[type=range]:hover::-webkit-slider-thumb { transform: scale(1.1); }
+
+        /* Segmented Controls (Apple Style) */
+        .segmented-control { display: flex; background: rgba(0,0,0,0.4); border-radius: 10px; padding: 4px; margin-bottom: 30px; }
+        .seg-btn { flex: 1; text-align: center; padding: 10px 0; font-size: 13px; font-weight: 500; color: var(--text-muted); cursor: pointer; border-radius: 8px; transition: 0.3s all; }
+        .seg-btn:hover { color: #fff; }
+        .seg-btn.active { background: rgba(255,255,255,0.1); color: #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+
+        /* Price Tag */
+        .price-card { margin-top: auto; background: rgba(0,0,0,0.5); border: 1px solid var(--border-glass); border-radius: 16px; padding: 25px; }
+        .price-row { display: flex; justify-content: space-between; font-size: 13px; color: var(--text-muted); margin-bottom: 12px; }
+        .price-row span:last-child { color: #fff; font-family: monospace; font-size: 14px; }
+        .price-total { border-top: 1px solid var(--border-glass); padding-top: 20px; margin-top: 10px; display: flex; justify-content: space-between; align-items: baseline; }
+        .price-total .label { font-size: 14px; font-weight: 600; color: #fff; }
+        .price-total .sum { font-size: 28px; font-weight: 800; color: #fff; letter-spacing: -1px; }
+
+        /* Action Buttons */
+        .btn-primary { width: 100%; padding: 16px; margin-top: 20px; background: #fff; color: #000; border: none; border-radius: 12px; font-size: 14px; font-weight: 600; cursor: pointer; transition: 0.3s; display: flex; justify-content: center; align-items: center; gap: 10px; }
+        .btn-primary:hover { background: #e0e0e0; transform: translateY(-2px); box-shadow: 0 10px 20px rgba(0,0,0,0.4); }
+
+        /* View Controls (Floating Bottom Right) */
+        .view-controls { position: absolute; bottom: 40px; right: 40px; display: flex; gap: 15px; z-index: 10; }
+        .icon-btn { width: 50px; height: 50px; border-radius: 25px; background: var(--bg-glass); border: 1px solid var(--border-glass); backdrop-filter: blur(20px); display: flex; justify-content: center; align-items: center; font-size: 20px; cursor: pointer; transition: 0.3s; color: #fff; }
+        .icon-btn:hover { background: rgba(255,255,255,0.1); transform: scale(1.05); }
+    </style>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+    
+    <div id="dim-w" class="dim-label">0 m</div>
+    <div id="dim-l" class="dim-label">0 m</div>
+    <div id="dim-h" class="dim-label">0 m</div>
+
+    <div class="sidebar">
+        <div class="header">
+            <h1 class="logo">CANOPY™ <span class="badge">PRO</span></h1>
+        </div>
+
+        <h2 class="section-title">Геометрія Каркасу</h2>
+        
+        <div class="control-group">
+            <div class="slider-header"><span>Ширина</span><span class="slider-val" id="v-w">6.0 м</span></div>
+            <input type="range" id="i-w" min="3" max="12" step="0.5" value="6">
+        </div>
+        <div class="control-group">
+            <div class="slider-header"><span>Довжина</span><span class="slider-val" id="v-l">8.0 м</span></div>
+            <input type="range" id="i-l" min="3" max="20" step="0.5" value="8">
+        </div>
+        <div class="control-group">
+            <div class="slider-header"><span>Висота</span><span class="slider-val" id="v-h">2.5 м</span></div>
+            <input type="range" id="i-h" min="2" max="5" step="0.1" value="2.5">
+        </div>
+
+        <h2 class="section-title">Архітектура Даху</h2>
+        <div class="segmented-control" id="seg-roof">
+            <div class="seg-btn active" onclick="APP.setRoof('flat')">Прямий</div>
+            <div class="seg-btn" onclick="APP.setRoof('slope')">Односхилий</div>
+            <div class="seg-btn" onclick="APP.setRoof('gable')">Двосхилий</div>
+        </div>
+
+        <h2 class="section-title">Матеріал Покриття</h2>
+        <div class="segmented-control" id="seg-mat">
+            <div class="seg-btn active" onclick="APP.setMat('poly')">Полікарбонат</div>
+            <div class="seg-btn" onclick="APP.setMat('prof')">Профнастил</div>
+        </div>
+
+        <h2 class="section-title">Симуляція Габаритів</h2>
+        <div class="segmented-control" id="seg-scale">
+            <div class="seg-btn active" onclick="APP.setScale('none')">Вимк</div>
+            <div class="seg-btn" onclick="APP.setScale('car')">Автомобіль</div>
+            <div class="seg-btn" onclick="APP.setScale('suv')">Позашляховик</div>
+        </div>
+
+        <div class="price-card">
+            <div class="price-row"><span>Металевий каркас</span><span id="p-met">0 ₴</span></div>
+            <div class="price-row"><span id="lbl-mat">Полікарбонат</span><span id="p-rof">0 ₴</span></div>
+            <div class="price-row"><span>Виробництво та монтаж</span><span id="p-wrk">0 ₴</span></div>
+            <div class="price-total">
+                <span class="label">Орієнтовна вартість</span>
+                <span class="sum" id="p-tot">0 ₴</span>
+            </div>
+            <button class="btn-primary" onclick="APP.exportData()">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                Завантажити специфікацію
+            </button>
+        </div>
+    </div>
+
+    <div class="view-controls">
+        <div class="icon-btn" title="Змінити освітлення" onclick="APP.toggleTime()">☀️</div>
+        <div class="icon-btn" title="Режим креслення" onclick="APP.toggleBlueprint()">📐</div>
+        <div class="icon-btn" title="Скинути камеру" onclick="APP.resetCam()">👁️</div>
+    </div>
+
+    <script>
+        const APP = (function() {
+            // State
+            const state = { w: 6.0, l: 8.0, h: 2.5, roof: 'flat', mat: 'poly', scale: 'none', isDay: true, isBP: false };
+            const Prices = { met: 60, poly: 950, prof: 380, work: 0.4 };
+
+            // === 1. THREE.JS SETUP (CINEMATIC QUALITY) ===
+            const container = document.getElementById('canvas-container');
+            const scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x1a1a24);
+            scene.fog = new THREE.FogExp2(0x1a1a24, 0.015);
+
+            const camera = new THREE.PerspectiveCamera(35, window.innerWidth/window.innerHeight, 0.1, 1000);
+            camera.position.set(20, 15, 25);
+
+            const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance", preserveDrawingBuffer: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            // ACESFilmic - Секрет кінематографічної картинки (як в Unreal Engine)
+            renderer.outputEncoding = THREE.sRGBEncoding;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.0;
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            const controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true; controls.dampingFactor = 0.05;
+            controls.maxPolarAngle = Math.PI/2 - 0.05; controls.target.set(0, state.h/2, 0);
+
+            // === 2. LIGHTING ===
+            const hemiLight = new THREE.HemisphereLight(0xffffff, 0x444455, 0.6);
+            scene.add(hemiLight);
+
+            const dirLight = new THREE.DirectionalLight(0xfff5e6, 2.5); // Тепле сонячне світло
+            dirLight.position.set(20, 40, 20);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 2048; dirLight.shadow.mapSize.height = 2048;
+            dirLight.shadow.camera.near = 0.5; dirLight.shadow.camera.far = 100;
+            dirLight.shadow.bias = -0.0005;
+            const d = 20; dirLight.shadow.camera.left=-d; dirLight.shadow.camera.right=d; dirLight.shadow.camera.top=d; dirLight.shadow.camera.bottom=-d;
+            scene.add(dirLight);
+
+            // Studio Backlight
+            const backLight = new THREE.DirectionalLight(0xaabbff, 0.5);
+            backLight.position.set(-20, 20, -20);
+            scene.add(backLight);
+
+            // === 3. ENVIRONMENT & MATERIALS ===
+            const floorGeo = new THREE.PlaneGeometry(200, 200);
+            const floorMat = new THREE.MeshStandardMaterial({ color: 0x111116, roughness: 0.1, metalness: 0.2 }); // Злегка відбиває
+            const floor = new THREE.Mesh(floorGeo, floorMat);
+            floor.rotation.x = -Math.PI/2; floor.receiveShadow = true; scene.add(floor);
+
+            const grid = new THREE.GridHelper(200, 200, 0x333333, 0x1a1a24);
+            grid.position.y = 0.01; scene.add(grid);
+
+            // Physically Based Materials
+            const Mats = {
+                metal: new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.4, metalness: 0.7 }),
+                poly: new THREE.MeshPhysicalMaterial({ color: 0xe0f0ff, transmission: 0.8, opacity: 1, transparent: true, roughness: 0.1, metalness: 0, clearcoat: 1.0, side: THREE.DoubleSide }),
+                prof: new THREE.MeshStandardMaterial({ color: 0x2c2c2c, roughness: 0.7, metalness: 0.3, side: THREE.DoubleSide }),
+                bp: new THREE.MeshBasicMaterial({ color: 0x007aff, wireframe: true, transparent: true, opacity: 0.6 }),
+                car: new THREE.MeshStandardMaterial({ color: 0xdddddd, roughness: 0.2, metalness: 0.6, clearcoat: 1.0 }),
+                tyre: new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.9 })
+            };
+
+            const modelGroup = new THREE.Group(); scene.add(modelGroup);
+            const scaleGroup = new THREE.Group(); scene.add(scaleGroup);
+
+            // === 4. SCALE MODELS (CARS) ===
+            function drawScale() {
+                while(scaleGroup.children.length > 0) scaleGroup.remove(scaleGroup.children[0]);
+                if(state.scale === 'none') return;
+                
+                const matBody = state.isBP ? Mats.bp : Mats.car;
+                const matWheel = state.isBP ? Mats.bp : Mats.tyre;
+
+                if(state.scale === 'car') {
+                    // Sedan
+                    const b1 = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.6, 4.6), matBody); b1.position.set(0, 0.4, 0); b1.castShadow = !state.isBP;
+                    const b2 = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.5, 2.2), matBody); b2.position.set(0, 0.95, -0.2); b2.castShadow = !state.isBP;
+                    scaleGroup.add(b1, b2);
+                } else if(state.scale === 'suv') {
+                    // SUV
+                    const b1 = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.8, 5.0), matBody); b1.position.set(0, 0.6, 0); b1.castShadow = !state.isBP;
+                    const b2 = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.7, 3.0), matBody); b2.position.set(0, 1.3, -0.5); b2.castShadow = !state.isBP;
+                    scaleGroup.add(b1, b2);
+                }
+            }
+
+            // === 5. BUILDER LOGIC (FLAT, SLOPE, GABLE) ===
+            const geoPost = new THREE.BoxGeometry(0.12, 1, 0.12);
+            const geoBeam = new THREE.BoxGeometry(1, 0.12, 0.08);
+
+            function buildStructure() {
+                while(modelGroup.children.length > 0) { const c=modelGroup.children[0]; if(c.geometry)c.geometry.dispose(); modelGroup.remove(c); }
+                
+                const pc = Math.max(2, Math.ceil(state.l/3)+1); // Кількість стовпів
+                const zs = state.l/(pc-1); // Крок між стовпами
+                let weightMetal = 0;
+                
+                const mMetal = state.isBP ? Mats.bp : Mats.metal;
+                const mRoof = state.isBP ? Mats.bp : (state.mat==='poly' ? Mats.poly : Mats.prof);
+
+                // Instanced Mesh for performance
+                const iPosts = new THREE.InstancedMesh(geoPost, mMetal, pc*2); iPosts.castShadow = !state.isBP; iPosts.receiveShadow = !state.isBP;
+                const dummy = new THREE.Object3D(); let pIdx = 0;
+
+                const isGable = state.roof === 'gable';
+                const slpH = state.roof === 'slope' ? state.h * 0.15 : (isGable ? state.h * 0.25 : 0);
+
+                // 1. Posts
+                for(let i=0; i<pc; i++) {
+                    const z = -state.l/2 + i*zs;
+                    const hLeft = state.roof === 'slope' ? state.h - slpH : state.h;
+                    
+                    dummy.scale.set(1, hLeft, 1); dummy.position.set(-state.w/2+0.06, hLeft/2, z); dummy.updateMatrix(); iPosts.setMatrixAt(pIdx++, dummy.matrix);
+                    dummy.scale.set(1, state.h, 1); dummy.position.set(state.w/2-0.06, state.h/2, z); dummy.updateMatrix(); iPosts.setMatrixAt(pIdx++, dummy.matrix);
+                    weightMetal += (state.h + hLeft) * 4.8;
+                }
+                modelGroup.add(iPosts);
+
+                // 2. Beams & Roof
+                if(!isGable) {
+                    // Flat or Slope
+                    const iBeams = new THREE.InstancedMesh(geoBeam, mMetal, pc); iBeams.castShadow = !state.isBP;
+                    const rotZ = state.roof === 'slope' ? Math.atan2(slpH, state.w) : 0;
+                    
+                    for(let i=0; i<pc; i++) {
+                        dummy.scale.set(state.w, 1, 1); dummy.position.set(0, state.h - slpH/2 + 0.06, -state.l/2 + i*zs);
+                        dummy.rotation.set(0,0,rotZ); dummy.updateMatrix(); iBeams.setMatrixAt(i, dummy.matrix);
+                        weightMetal += state.w * 3.8;
+                    }
+                    modelGroup.add(iBeams);
+
+                    const roofPlane = new THREE.Mesh(new THREE.BoxGeometry(state.w+0.6, 0.05, state.l+0.6), mRoof);
+                    roofPlane.position.set(0, state.h - slpH/2 + 0.15, 0); roofPlane.rotation.z = rotZ;
+                    roofPlane.castShadow = !state.isBP; modelGroup.add(roofPlane);
+
+                    updatePricing((state.w+0.6)*(state.l+0.6), weightMetal);
+                } else {
+                    // Gable (Двосхилий - Ферми)
+                    const halfW = state.w/2;
+                    const rLen = halfW / Math.cos(Math.atan2(slpH, halfW)); // Гіпотенуза
+                    const rotZ = Math.atan2(slpH, halfW);
+
+                    const iBeams = new THREE.InstancedMesh(geoBeam, mMetal, pc*2); iBeams.castShadow = !state.isBP;
+                    let bIdx = 0;
+                    for(let i=0; i<pc; i++) {
+                        const z = -state.l/2 + i*zs;
+                        dummy.scale.set(rLen, 1, 1); dummy.position.set(-halfW/2, state.h + slpH/2 + 0.06, z);
+                        dummy.rotation.set(0,0, -rotZ); dummy.updateMatrix(); iBeams.setMatrixAt(bIdx++, dummy.matrix);
+                        
+                        dummy.scale.set(rLen, 1, 1); dummy.position.set(halfW/2, state.h + slpH/2 + 0.06, z);
+                        dummy.rotation.set(0,0, rotZ); dummy.updateMatrix(); iBeams.setMatrixAt(bIdx++, dummy.matrix);
+                        weightMetal += rLen * 2 * 3.8;
+                    }
+                    modelGroup.add(iBeams);
+
+                    const ridge = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, state.l), mMetal);
+                    ridge.position.set(0, state.h + slpH + 0.06, 0); modelGroup.add(ridge);
+
+                    const rL = new THREE.Mesh(new THREE.BoxGeometry(rLen+0.4, 0.05, state.l+0.6), mRoof);
+                    rL.position.set(-halfW/2 - 0.1, state.h + slpH/2 + 0.15, 0); rL.rotation.z = -rotZ; rL.castShadow = !state.isBP;
+                    const rR = new THREE.Mesh(new THREE.BoxGeometry(rLen+0.4, 0.05, state.l+0.6), mRoof);
+                    rR.position.set(halfW/2 + 0.1, state.h + slpH/2 + 0.15, 0); rR.rotation.z = rotZ; rR.castShadow = !state.isBP;
+                    modelGroup.add(rL, rR);
+
+                    updatePricing((rLen*2 + 0.8)*(state.l+0.6), weightMetal);
+                }
+            }
+
+            // Pricing Logic
+            function updatePricing(area, weight) {
+                const cMet = Math.round(weight * Prices.met);
+                const cRof = Math.round(area * (state.mat==='poly'?Prices.poly:Prices.prof));
+                const cWrk = Math.round((cMet+cRof) * Prices.work);
+                const fmt = n => n.toLocaleString('uk-UA') + ' ₴';
+                
+                // Animation
+                animateNumber('p-met', cMet); animateNumber('p-rof', cRof); 
+                animateNumber('p-wrk', cWrk); animateNumber('p-tot', cMet+cRof+cWrk);
+            }
+
+            function animateNumber(id, endVal) {
+                const el = document.getElementById(id);
+                let startVal = parseInt(el.innerText.replace(/\D/g,'')) || 0;
+                new TWEEN.Tween({val: startVal}).to({val: endVal}, 500).easing(TWEEN.Easing.Quadratic.Out)
+                    .onUpdate(obj => el.innerText = Math.round(obj.val).toLocaleString('uk-UA') + ' ₴').start();
+            }
+
+            // === 6. DYNAMIC 3D LABELS ===
+            const lblW = document.getElementById('dim-w');
+            const lblL = document.getElementById('dim-l');
+            const lblH = document.getElementById('dim-h');
+
+            function updateLabels() {
+                if(state.isBP) { lblW.style.opacity=0; lblL.style.opacity=0; lblH.style.opacity=0; return; }
+                lblW.style.opacity=1; lblL.style.opacity=1; lblH.style.opacity=1;
+
+                // Points in 3D space
+                const pW = new THREE.Vector3(0, 0.2, state.l/2 + 0.5); // Ширина (спереду)
+                const pL = new THREE.Vector3(state.w/2 + 0.5, 0.2, 0); // Довжина (збоку)
+                const pH = new THREE.Vector3(state.w/2 + 0.5, state.h/2, state.l/2); // Висота (на куті)
+
+                // Project to 2D Screen
+                const toScreen = (vec, el) => {
+                    vec.project(camera);
+                    const x = (vec.x * .5 + .5) * window.innerWidth;
+                    const y = -(vec.y * .5 - .5) * window.innerHeight;
+                    if(vec.z < 1) { // Only show if in front of camera
+                        el.style.transform = `translate(-50%, -50%) translate(${x}px,${y}px)`;
+                        el.style.display = 'block';
+                    } else { el.style.display = 'none'; }
+                };
+
+                toScreen(pW, lblW); lblW.innerText = state.w.toFixed(1) + ' м';
+                toScreen(pL, lblL); lblL.innerText = state.l.toFixed(1) + ' м';
+                toScreen(pH, lblH); lblH.innerText = state.h.toFixed(1) + ' м';
+            }
+
+            // === 7. UI EVENT LISTENERS ===
+            ['w','l','h'].forEach(id => {
+                document.getElementById(`i-${id}`).addEventListener('input', e => {
+                    state[id] = parseFloat(e.target.value);
+                    document.getElementById(`v-${id}`).innerText = state[id].toFixed(1) + ' м';
+                    buildStructure();
+                });
+            });
+
+            function setActiveBtn(groupSelector, activeElement) {
+                document.querySelectorAll(groupSelector + ' .seg-btn').forEach(el => el.classList.remove('active'));
+                activeElement.classList.add('active');
+            }
+
+            // Public API
+            const API = {
+                setRoof: (type) => { state.roof = type; setActiveBtn('#seg-roof', event.target); buildStructure(); },
+                setMat: (type) => { state.mat = type; setActiveBtn('#seg-mat', event.target); document.getElementById('lbl-mat').innerText=type==='poly'?'Полікарбонат':'Профнастил'; buildStructure(); },
+                setScale: (type) => { state.scale = type; setActiveBtn('#seg-scale', event.target); drawScale(); },
+                
+                toggleTime: () => {
+                    state.isDay = !state.isDay;
+                    if(state.isDay) {
+                        scene.background.setHex(0x1a1a24); scene.fog.color.setHex(0x1a1a24);
+                        dirLight.intensity = 2.5; hemiLight.intensity = 0.6;
+                    } else {
+                        scene.background.setHex(0x050508); scene.fog.color.setHex(0x050508);
+                        dirLight.intensity = 0.1; hemiLight.intensity = 0.1;
+                    }
+                },
+                toggleBlueprint: () => {
+                    state.isBP = !state.isBP;
+                    if(state.isBP) {
+                        scene.background.setHex(0x0a1526); scene.fog.density = 0;
+                        dirLight.visible = false; hemiLight.visible = false;
+                        floor.material = new THREE.MeshBasicMaterial({color:0x050a14}); grid.material.color.setHex(0x007aff);
+                    } else {
+                        scene.background.setHex(state.isDay ? 0x1a1a24 : 0x050508); scene.fog.density = 0.015;
+                        dirLight.visible = true; hemiLight.visible = true;
+                        floor.material = floorMat; grid.material.color.setHex(0x333333);
+                    }
+                    buildStructure(); drawScale();
+                },
+                resetCam: () => {
+                    new TWEEN.Tween(camera.position).to({x: 20, y: 15, z: 25}, 1000).easing(TWEEN.Easing.Cubic.Out).start();
+                    new TWEEN.Tween(controls.target).to({x: 0, y: state.h/2, z: 0}, 1000).easing(TWEEN.Easing.Cubic.Out).start();
+                },
+                exportData: () => {
+                    renderer.render(scene, camera);
+                    const html = `<html><body style="font-family:sans-serif; padding:40px; color:#222;">
+                        <h1 style="border-bottom:2px solid #000; padding-bottom:10px;">Специфікація Проекту CANOPY™</h1>
+                        <p><strong>Розміри:</strong> ${state.w} x ${state.l} x ${state.h} м</p>
+                        <p><strong>Архітектура:</strong> ${state.roof} | <strong>Матеріал:</strong> ${state.mat}</p>
+                        <img src="${renderer.domElement.toDataURL('image/jpeg', 0.9)}" style="width:100%; max-width:800px; border-radius:8px; margin:20px 0;">
+                        <h2 style="color:#007aff;">Орієнтовна вартість: ${document.getElementById('p-tot').innerText}</h2>
+                        <button onclick="window.print()" style="padding:15px 30px; background:#000; color:#fff; border:none; border-radius:8px; cursor:pointer; font-weight:bold;">ДРУКУВАТИ ДОКУМЕНТ</button>
+                    </body></html>`;
+                    const win = window.open('','_blank'); win.document.write(html); win.document.close();
+                }
+            };
+
+            // === 8. RENDER LOOP ===
+            buildStructure(); drawScale();
+            
+            function animate() {
+                requestAnimationFrame(animate);
+                TWEEN.update();
+                controls.update();
+                updateLabels();
+                renderer.render(scene, camera);
+            }
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            animate();
+            return API;
+        })();
+    </script>
+</body>
+</html>
